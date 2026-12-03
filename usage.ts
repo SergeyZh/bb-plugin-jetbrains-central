@@ -6,12 +6,16 @@ import type { CentralUsage, CreditBalance } from "./usage-contract.js";
 const execute = promisify(execFile);
 const amount = z.union([z.string().regex(/^\d+(?:\.\d+)?$/).transform(Number), z.number()]).pipe(z.number().finite().nonnegative());
 const quota = z.object({ current: amount, maximum: amount, available: amount });
-const allowance = z.object({
+// Central 2.11 switched `limit --json` from camelCase to snake_case keys; accept both.
+const camelKeys = (input: unknown) => input && typeof input === "object" && !Array.isArray(input)
+  ? Object.fromEntries(Object.entries(input).map(([key, value]) => [key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), value]))
+  : input;
+const allowance = z.preprocess(camelKeys, z.object({
   email: z.string().optional(), licenseName: z.string().optional(),
   usedDollars: amount.optional(), maxDollars: amount.optional(),
   tariffQuota: quota.optional(), topUpQuota: quota.optional(),
   refillNext: z.number().int().nonnegative().nullable().optional(),
-});
+}));
 
 export function usageFailure(status: "error" | "unauthenticated" | "not_installed", message: string): CentralUsage {
   return { status, message, accountEmail: null, planLabel: null, balances: [], observedAt: null, stale: false };

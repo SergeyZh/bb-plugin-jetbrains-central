@@ -32,6 +32,21 @@ test("real Central allowance becomes credits without USD cost or an inferred acc
   assert.ok(Math.abs(measurement.usage.windows[0].usedPercent - 3.51) < 1e-10);
 });
 
+test("Central 2.11 snake_case allowance parses like the camelCase shape", () => {
+  const snake = {
+    email: "worker@example.test", license_name: "JetBrains Team", managed: false,
+    used_dollars: "7.02", max_dollars: "200.00",
+    tariff_quota: { current: "7.02", maximum: "200.00", available: "192.98" },
+    top_up_quota: { current: "2.00", maximum: "50.00", available: "48.00" },
+    refill_last: 1790812800000, refill_next: 1793491199999,
+  };
+  const value = parseAllowance(snake, 1234);
+  assert.deepEqual(value, parseAllowance({ ...allowance,
+    topUpQuota: { current: "2.00", maximum: "50.00", available: "48.00" } }, 1234));
+  assert.equal(value.planLabel, "JetBrains Team");
+  assert.equal(value.balances.length, 2);
+});
+
 test("top-up is a separate credit balance without an invented reset; legacy and zero limits are valid", () => {
   const value = parseAllowance({ ...allowance, topUpQuota: { current: "2.00", maximum: "50.00", available: "48.00" } });
   assert.equal(value.balances.length, 2);
